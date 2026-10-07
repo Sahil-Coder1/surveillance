@@ -1,24 +1,37 @@
-import time
-import cv2
+"""
+Face Detection and Recognition Pipeline (OpenCV YuNet + ArcFace + FAISS).
+"""
+
 import os
 import glob
+import logging
+from typing import Optional, Tuple, List, Dict, Any
+import cv2
 import numpy as np
-from recognition.recognizer import Recognizer
-from config import FAISS_INDEX_PATH, FAISS_METADATA_PATH, RECOGNITION_THRESHOLD
+
+from detectors.base import BaseDetector
+from recognition.embedding import EmbeddingGenerator
+from recognition.faiss_store import FaissStore
+from config import model_config, storage_config
+
+logger = logging.getLogger("Surveillance.Detectors.FaceDetector")
 
 
-class FaceDetector:
-
+class FaceDetector(BaseDetector):
+    """
+    High-speed face detector using OpenCV YuNet ONNX model coupled with ArcFace vector search.
+    """
     def __init__(
         self,
-        model_path,
-        imgsz=320,
-        conf=0.4
+        model_path: str = model_config.yunet_model_path,
+        imgsz: int = model_config.face_img_size,
+        conf: float = model_config.face_confidence,
+        faiss_store: Optional[FaissStore] = None
     ):
         self.imgsz = imgsz
         self.conf = conf
 
-        # Initialize YuNet
+        # Initialize OpenCV YuNet Face Detector
         self.detector = cv2.FaceDetectorYN.create(
             model=model_path,
             config="",
@@ -28,91 +41,87 @@ class FaceDetector:
             top_k=5000
         )
 
-        print("Loading Face Recognition Model (InsightFace ArcFace + FAISS)...")
-        self.recognizer = Recognizer(
-            faiss_path=FAISS_INDEX_PATH,
-            metadata_path=FAISS_METADATA_PATH,
-            threshold=RECOGNITION_THRESHOLD
+        self.embedding_generator = EmbeddingGenerator()
+        self.faiss_store = faiss_store or FaissStore(
+            index_path=storage_config.faiss_index_path,
+            metadata_path=storage_config.faiss_metadata_path,
+            embedding_dim=storage_config.embedding_dim
         )
 
-        self.known_faces_dir = "known_faces"
-        os.makedirs(self.known_faces_dir, exist_ok=True)
+        self._bootstrap_known_faces()
 
-        self.inference_ms = 0
-        self.face_fps = 0
-
-        self.load_known_faces()
-
-    def load_known_faces(self):
-        if self.recognizer.faiss.total_faces() > 0:
-            print(f"FAISS database loaded. Total registered faces: {self.recognizer.faiss.total_faces()}")
+    def _bootstrap_known_faces(self):
+        """Bootstraps FAISS database from known_faces directory if index is empty."""
+        if self.faiss_store.total_faces > 0:
+            logger.info(f"Loaded existing FAISS index with {self.faiss_store.total_faces} registered identities.")
             return
 
-        print("FAISS database is empty. Scanning 'known_faces' directory to bootstrap...")
-        image_paths = glob.glob(os.path.join(self.known_faces_dir, "*"))
+        known_dir = storage_config.known_faces_dir
+        os.makedirs(known_dir, exist_ok=True)
+        image_paths = glob.glob(os.path.join(known_dir, "*"))
+
+        if not image_paths:
+            logger.info("No reference photos found in 'known_faces' directory.")
+            return
+
+        logger.info("Bootstrapping FAISS database from 'known_faces' reference photos...")
         count = 0
         for img_path in image_paths:
             filename = os.path.basename(img_path)
-            if not filename.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')):
+            if not filename.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
                 continue
-            
+
             raw_name = os.path.splitext(filename)[0]
-            base_name = raw_name.split('_')[0].split('-')[0]
-            name = ''.join([c for c in base_name if not c.isdigit()]).strip().capitalize()
+            base_name = raw_name.split("_")[0].split("-")[0]
+            name = "".join([c for c in base_name if not c.isdigit()]).strip().capitalize()
 
             img = cv2.imread(img_path)
             if img is None:
                 continue
 
-            h, w = img.shape[:2]
-            self.detector.setInputSize((w, h))
-            ret, faces = self.detector.detect(img)
-
-            if faces is not None and len(faces) > 0:
-                embedding = self.recognizer.embedding_generator.generate(img)
-                if embedding is not None:
-                    student_id = f"STU_{abs(hash(name)) % 100000:05d}"
-                    self.recognizer.faiss.add_embedding(
-                        embedding,
-                        student_id=student_id,
-                        name=name,
-                        department="N/A",
-                        year=0
-                    )
-                    count += 1
-                    print(f"Bootstrapped face reference for: {name} (from '{filename}')")
-            else:
-                print(f"Warning: Could not detect face in reference image '{filename}'")
+            embedding = self.embedding_generator.generate(img)
+            if embedding is not None:
+                student_id = f"STU_{abs(hash(name)) % 100000:05d}"
+                self.faiss_store.add_embedding(
+                    embedding,
+                    student_id=student_id,
+                    name=name,
+                    department="Campus",
+                    year=1
+                )
+                count += 1
+                logger.info(f"Registered identity: {name} ({filename})")
 
         if count > 0:
-            self.recognizer.faiss.save()
-            print(f"FAISS database bootstrapped and saved. Total registered faces: {self.recognizer.faiss.total_faces()}")
-        else:
-            print("No reference faces were registered during bootstrap.")
+            self.faiss_store.save()
+            logger.info(f"Bootstrapped {count} identities into FAISS vector database.")
 
-    def get_embedding(self, face_img):
-        return self.recognizer.embedding_generator.generate(face_img)
+    def detect(self, frame: np.ndarray, **kwargs) -> Optional[np.ndarray]:
+        """Runs YuNet face localization directly on frame dimensions."""
+        if frame is None or frame.size == 0:
+            return None
 
-    def detect(self, frame):
-        start = time.perf_counter()
-        
         h, w = frame.shape[:2]
         self.detector.setInputSize((w, h))
-        ret, faces = self.detector.detect(frame)
-
-        self.inference_ms = (time.perf_counter() - start) * 1000
-        if self.inference_ms > 0:
-            self.face_fps = 1000 / self.inference_ms
-
+        _, faces = self.detector.detect(frame)
         return faces
 
-    def recognize_face(self, frame, bbox):
+    def recognize_face(
+        self,
+        frame: np.ndarray,
+        bbox: Tuple[int, int, int, int],
+        threshold: float = model_config.face_recognition_threshold
+    ) -> Tuple[str, int]:
+        """
+        Extracts face crop with padding, computes ArcFace embedding, and matches against FAISS.
+        Returns: (name, confidence_percentage)
+        """
         x1, y1, x2, y2 = bbox
         h, w = frame.shape[:2]
-        box_w = x2 - x1
-        box_h = y2 - y1
-        pad_x = int(box_w * 0.3)
-        pad_y = int(box_h * 0.3)
+        box_w, box_h = x2 - x1, y2 - y1
+
+        pad_x = int(box_w * 0.35)
+        pad_y = int(box_h * 0.35)
 
         px1 = max(0, x1 - pad_x)
         py1 = max(0, y1 - pad_y)
@@ -121,13 +130,10 @@ class FaceDetector:
 
         face_crop = frame[py1:py2, px1:px2]
         if face_crop.size > 0:
-            result = self.recognizer.recognize(face_crop)
-            if result is not None:
-                return result["name"], int(result["similarity"] * 100)
+            embedding = self.embedding_generator.generate(face_crop)
+            if embedding is not None:
+                match = self.faiss_store.search(embedding, threshold=threshold)
+                if match is not None:
+                    return match["name"], int(match["similarity"] * 100)
+
         return "Unknown", 0
-
-    def get_inference_time(self):
-        return self.inference_ms
-
-    def get_face_fps(self):
-        return self.face_fps
