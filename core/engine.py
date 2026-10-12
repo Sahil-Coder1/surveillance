@@ -21,16 +21,13 @@ logger = logging.getLogger("Surveillance.Engine")
 
 
 class SurveillanceEngine:
-    """
-    Coordinates real-time deep learning pipelines (YOLOv11 Pose, Face Recognition,
-    Weapon Inference, and Activity Analytics) on a dedicated asynchronous worker thread.
-    """
+    """Coordinates YOLOv11 Pose, Face Recognition, Weapon Inference, and Activity Analytics."""
+
     def __init__(self, state: AIState, max_workers: int = 2):
         self.state = state
         self.executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="FaceRecogWorker")
         self.pending_recognitions: Set[Any] = set()
 
-        # Initialize Subsystems
         logger.info("Initializing neural network subsystems...")
         self.yolo_tracker = YoloTracker(
             model_path=model_config.yolo_pose_path,
@@ -56,7 +53,7 @@ class SurveillanceEngine:
         self._frame_count: int = 0
 
     def start(self):
-        """Spawns the background AI processing loop."""
+        """Spawns background AI processing thread."""
         self._worker_thread = threading.Thread(target=self._ai_worker_loop, daemon=True)
         self._worker_thread.start()
         logger.info("Surveillance AI Engine worker thread started.")
@@ -69,7 +66,6 @@ class SurveillanceEngine:
     def _ai_worker_loop(self):
         while self.state.is_running:
             frame, fid = self.state.get_frame_for_ai()
-
             if frame is None or fid == self._last_processed_id:
                 time.sleep(0.005)
                 continue
@@ -80,7 +76,7 @@ class SurveillanceEngine:
             dt = current_time - self._last_ai_time if self._last_ai_time > 0 else 0.2
             self._last_ai_time = current_time
 
-            # 1. YOLO Pose Inference & Tracking
+            # 1. YOLO Pose Tracking & Keypoint Extraction
             new_tracks = {}
             keypoints_dict = {}
             person_results = self.yolo_tracker.track(frame)
@@ -155,8 +151,7 @@ class SurveillanceEngine:
                         self._dispatch_recognition(target_id, frame_copy, (fx1, fy1, fx2, fy2))
 
             # Maintain active track cache
-            all_active = list(new_tracks.keys()) + active_face_ids
-            self.track_manager.update_tracks(all_active)
+            self.track_manager.update_tracks(list(new_tracks.keys()) + active_face_ids)
 
             # 3. Weapon Detection (Sampled periodically)
             weapon_res = None
@@ -196,8 +191,7 @@ class SurveillanceEngine:
 
         def task():
             try:
-                name, conf = self.face_detector.recognize_face(frame_img, bbox)
-                return tid, name, conf
+                return tid, *self.face_detector.recognize_face(frame_img, bbox)
             except Exception:
                 return tid, "Unknown", 0
 

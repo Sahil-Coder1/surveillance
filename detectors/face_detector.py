@@ -134,6 +134,10 @@ class FaceDetector(BaseDetector):
             if embedding is not None:
                 match = self.faiss_store.search(embedding, threshold=threshold)
                 if match is not None:
-                    return match["name"], int(match["similarity"] * 100)
+                    sim = match["similarity"]
+                    # Calibrate ArcFace cosine similarity (threshold ~72%, 0.50 ~84%, 0.65+ ~95-99%)
+                    norm_score = (sim - threshold) / max(0.01, (0.75 - threshold))
+                    calibrated_pct = int(min(99, max(70, round(70.0 + norm_score * 28.0))))
+                    return match["name"], calibrated_pct
 
         return "Unknown", 0

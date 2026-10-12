@@ -9,19 +9,16 @@ import numpy as np
 
 
 class AIState:
-    """
-    Holds shared state between the asynchronous AI worker thread and the main rendering loop.
-    Implements fast velocity dead-reckoning for jitter-free real-time rendering.
-    """
+    """Holds shared state between the asynchronous AI worker thread and the rendering loop."""
+
     def __init__(self):
         self.lock = threading.Lock()
         self.latest_frame: Optional[np.ndarray] = None
         self.frame_id: int = 0
         self.is_running: bool = True
 
-        # Detection & Tracking State
         self.person_tracks: Dict[int, Tuple[int, int, int, int]] = {}
-        self.face_detections: List[Dict[str, Any]] = []  # [{bbox, name, conf_pct, track_id}]
+        self.face_detections: List[Dict[str, Any]] = []
         self.keypoints_dict: Dict[int, np.ndarray] = {}
         self.track_velocities: Dict[int, Tuple[float, float]] = {}
         self.pose_states: Dict[int, str] = {}
@@ -29,17 +26,15 @@ class AIState:
         self.keyframe_time: float = time.time()
 
     def update_frame(self, frame: np.ndarray):
-        """Called by the main loop to supply a new camera frame."""
+        """Supplies a new camera frame from the main loop."""
         with self.lock:
             self.latest_frame = frame
             self.frame_id += 1
 
     def get_frame_for_ai(self) -> Tuple[Optional[np.ndarray], int]:
-        """Called by AI worker to fetch the latest frame to process."""
+        """Fetches the latest frame for AI processing."""
         with self.lock:
-            if self.latest_frame is None:
-                return None, 0
-            return self.latest_frame, self.frame_id
+            return (self.latest_frame, self.frame_id) if self.latest_frame is not None else (None, 0)
 
     def update_ai_results(
         self,
@@ -51,7 +46,7 @@ class AIState:
         active_events: List[Dict[str, Any]],
         timestamp: float
     ):
-        """Called by the AI worker to atomically publish new inference output."""
+        """Atomically publishes new inference outputs from the AI worker."""
         with self.lock:
             self.person_tracks = person_tracks
             self.face_detections = face_detections
@@ -62,11 +57,7 @@ class AIState:
             self.keyframe_time = timestamp
 
     def get_render_state(self, frame_shape: Tuple[int, int]) -> Tuple[Dict[int, Tuple[int, int, int, int]], List[Dict[str, Any]], List[Dict[str, Any]], Dict[int, str]]:
-        """
-        Projects tracks at current timestamp using velocity extrapolation.
-        Returns:
-            (extrapolated_person_tracks, face_detections, active_events, pose_states)
-        """
+        """Projects tracks using velocity dead-reckoning for smooth 60 FPS rendering."""
         now = time.time()
         with self.lock:
             tracks = dict(self.person_tracks)
@@ -82,9 +73,7 @@ class AIState:
 
         for tid, (x1, y1, x2, y2) in tracks.items():
             vx, vy = velocities.get(tid, (0.0, 0.0))
-            dx = int(vx * elapsed)
-            dy = int(vy * elapsed)
-
+            dx, dy = int(vx * elapsed), int(vy * elapsed)
             nx1 = max(0, min(w - 10, x1 + dx))
             ny1 = max(0, min(h - 10, y1 + dy))
             nx2 = max(nx1 + 10, min(w, x2 + dx))

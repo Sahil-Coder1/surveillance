@@ -33,9 +33,17 @@ class TrackManager:
                 "attempts": 0
             }
 
-        self.active_tracks[track_id]["name"] = name
-        self.active_tracks[track_id]["confidence_pct"] = confidence_pct
-        self.active_tracks[track_id]["is_recognized"] = is_recognized or (name != "Unknown")
+        if is_recognized and name != "Unknown":
+            prev_name = self.active_tracks[track_id].get("name", "Unknown")
+            if prev_name == name:
+                prev_conf = self.active_tracks[track_id].get("confidence_pct", 0)
+                confidence_pct = max(prev_conf, confidence_pct)
+            self.active_tracks[track_id]["name"] = name
+            self.active_tracks[track_id]["confidence_pct"] = confidence_pct
+            self.active_tracks[track_id]["is_recognized"] = True
+        elif not self.active_tracks[track_id].get("is_recognized", False):
+            self.active_tracks[track_id]["name"] = name
+            self.active_tracks[track_id]["confidence_pct"] = confidence_pct
 
     def increment_attempts(self, track_id: Any):
         """Records an asynchronous recognition job dispatch."""
