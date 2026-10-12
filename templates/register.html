@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Campus - Student Face Enrollment Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0a0e17;
+      --card-bg: rgba(22, 27, 34, 0.85);
+      --card-border: rgba(48, 54, 61, 0.6);
+      --primary: #10b981;
+      --primary-glow: rgba(16, 185, 129, 0.25);
+      --accent: #06b6d4;
+      --accent-glow: rgba(6, 182, 212, 0.25);
+      --danger: #ef4444;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-dark);
+      background-image: 
+        radial-gradient(circle at 15% 20%, rgba(16, 185, 129, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 85% 80%, rgba(6, 182, 212, 0.08) 0%, transparent 40%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Navigation Bar */
+    header {
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--card-border);
+      background: rgba(13, 17, 23, 0.7);
+      backdrop-filter: blur(16px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: bold;
+      color: #000;
+      box-shadow: 0 0 15px var(--primary-glow);
+    }
+
+    .brand-text h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-text span {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .header-badges {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      background: rgba(16, 185, 129, 0.1);
+      color: var(--primary);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+
+    .badge.count {
+      background: rgba(6, 182, 212, 0.1);
+      color: var(--accent);
+      border-color: rgba(6, 182, 212, 0.25);
+    }
+
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 8px var(--primary);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.2); }
+    }
+
+    /* Main Container */
+    main {
+      flex: 1;
+      max-width: 1300px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 28px 24px;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 28px;
+    }
+
+    /* Card Panels */
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      backdrop-filter: blur(12px);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .panel-header h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Tabs */
+    .tab-nav {
+      display: flex;
+      background: rgba(13, 17, 23, 0.8);
+      border-radius: 8px;
+      padding: 4px;
+      margin-bottom: 16px;
+      border: 1px solid var(--card-border);
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 8px 12px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* Camera Viewfinder */
+    .camera-container {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4/3;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1); /* mirror */
+    }
+
+    .face-overlay-guide {
+      position: absolute;
+      width: 220px;
+      height: 270px;
+      border: 2px dashed rgba(16, 185, 129, 0.6);
+      border-radius: 50% 50% 45% 45%;
+      box-shadow: 0 0 25px rgba(16, 185, 129, 0.15);
+      pointer-events: none;
+      transition: all 0.3s;
+    }
+
+    .face-overlay-guide.detected {
+      border-color: var(--primary);
+      box-shadow: 0 0 35px var(--primary-glow);
+    }
+
+    .cam-controls {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    /* File Upload Box */
+    .drop-zone {
+      width: 100%;
+      aspect-ratio: 4/3;
+      border: 2px dashed var(--card-border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      background: rgba(13, 17, 23, 0.5);
+      transition: all 0.2s;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(6, 182, 212, 0.05);
+    }
+
+    .drop-zone-icon {
+      font-size: 36px;
+      margin-bottom: 12px;
+      color: var(--accent);
+    }
+
+    /* Snapshot Preview Overlay */
+    .preview-box {
+      margin-top: 14px;
+      padding: 10px;
+      background: rgba(13, 17, 23, 0.6);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .preview-thumb {
+      width: 60px;
+      height: 60px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid var(--primary);
+    }
+
+    .preview-details {
+      flex: 1;
+      font-size: 0.85rem;
+    }
+
+    .preview-details strong {
+      color: var(--primary);
+      display: block;
+    }
+
+    /* Form Styles */
+    .form-group {
+      margin-bottom: 18px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 11px 14px;
+      background: rgba(13, 17, 23, 0.8);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      color: var(--text-main);
+      font-size: 0.92rem;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+
+    .btn-aux {
+      position: absolute;
+      right: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: none;
+      color: var(--text-muted);
+      padding: 5px 8px;
+      border-radius: 5px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .btn-aux:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), #059669);
+      color: #000;
+      box-shadow: 0 4px 15px var(--primary-glow);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      border: 1px solid var(--card-border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-full {
+      width: 100%;
+      margin-top: 8px;
+      padding: 14px;
+      font-size: 1rem;
+    }
+
+    /* Enrolled Students Directory (Bottom Section) */
+    .directory-section {
+      grid-column: 1 / -1;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 24px;
+      backdrop-filter: blur(12px);
+    }
+
+    .directory-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .search-input {
+      max-width: 280px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+    }
+
+    .students-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .student-card {
+      background: rgba(13, 17, 23, 0.7);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: all 0.2s;
+    }
+
+    .student-card:hover {
+      border-color: rgba(16, 185, 129, 0.4);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 15px rgba(0, 0, 0, 0.25);
+    }
+
+    .student-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(6, 182, 212, 0.2));
+      border: 2px solid var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: var(--primary);
+      object-fit: cover;
+    }
+
+    .student-info {
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .student-name {
+      font-weight: 600;
+      font-size: 0.92rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .student-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .btn-delete {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 6px;
+      font-size: 1rem;
+      transition: all 0.2s;
+    }
+
+    .btn-delete:hover {
+      color: var(--danger);
+      background: rgba(239, 68, 68, 0.1);
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 14px 20px;
+      border-radius: 8px;
+      background: #1f2937;
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      border: 1px solid var(--card-border);
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 1000;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .toast.success {
+      border-color: var(--primary);
+      background: #064e3b;
+    }
+
+    .toast.error {
+      border-color: var(--danger);
+      background: #7f1d1d;
+    }
+
+    /* Bottom Section Nav Tabs */
+    .audit-tabs {
+      display: flex;
+      gap: 12px;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .audit-tab-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+
+    .audit-tab-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+    }
+
+    .audit-tab-btn.active {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(6, 182, 212, 0.2));
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .tab-badge {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+    }
+
+    .audit-controls {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .live-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .live-toggle input {
+      width: auto;
+      cursor: pointer;
+      accent-color: var(--primary);
+    }
+
+    /* Event Cards Grid */
+    .events-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+    }
+
+    .event-card {
+      background: rgba(13, 17, 23, 0.75);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: all 0.2s;
+    }
+
+    .event-card:hover {
+      border-color: rgba(239, 68, 68, 0.5);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .event-snapshot-wrap {
+      position: relative;
+      width: 100%;
+      height: 180px;
+      background: #000;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .event-snapshot-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.3s;
+    }
+
+    .event-snapshot-wrap:hover .event-snapshot-img {
+      transform: scale(1.04);
+    }
+
+    .event-snapshot-hint {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      color: #e5e7eb;
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+    }
+
+    .event-content {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .event-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .event-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .event-badge.danger {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .event-badge.warning {
+      background: rgba(245, 158, 11, 0.2);
+      color: #f59e0b;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    .event-badge.info {
+      background: rgba(6, 182, 212, 0.2);
+      color: #06b6d4;
+      border: 1px solid rgba(6, 182, 212, 0.4);
+    }
+
+    .event-time {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .event-meta-row {
+      display: flex;
+      gap: 12px;
+      font-size: 0.8rem;
+      color: #d1d5db;
+    }
+
+    /* Access Logs Table */
+    .access-table-wrap {
+      overflow-x: auto;
+    }
+
+    .access-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    .access-table th {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--card-border);
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .access-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(48, 54, 61, 0.3);
+      vertical-align: middle;
+    }
+
+    .access-table tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .access-face-thumb {
+      width: 44px;
+      height: 44px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid var(--primary);
+      cursor: pointer;
+    }
+
+    /* Modal / Lightbox for Snapshot View */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      padding: 20px;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: #111827;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      max-width: 800px;
+      width: 100%;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+    }
+
+    .modal-header {
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .modal-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-y: auto;
+    }
+
+    .modal-img {
+      max-width: 100%;
+      max-height: 550px;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      object-fit: contain;
+    }
+
+    .modal-details {
+      width: 100%;
+      margin-top: 14px;
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 6px;
+      font-size: 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">👁️</div>
+      <div class="brand-text">
+        <h1>Smart Campus</h1>
+        <span>Student & Staff Face Enrollment</span>
+      </div>
+    </div>
+    <div class="header-badges">
+      <a href="/admin" class="badge" style="text-decoration: none; color: #fff; background: rgba(6, 182, 212, 0.15); border: 1px solid rgba(6, 182, 212, 0.4); cursor: pointer;">
+        <span>⚡ Admin Dashboard</span>
+      </a>
+      <div class="badge">
+        <span class="badge-dot"></span>
+        <span>FAISS ArcFace Vector Store</span>
+      </div>
+      <div class="badge count" id="badgeTotalEnrolled">
+        <span>👥 Enrolled: <strong id="totalEnrolledCount">...</strong></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main View -->
+  <main>
+    <!-- Left Column: Face Acquisition -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>📷 Face Acquisition</h2>
+      </div>
+
+      <!-- Tab Switcher -->
+      <div class="tab-nav">
+        <button class="tab-btn active" id="tabWebcam" onclick="switchTab('webcam')">📹 Live Webcam</button>
+        <button class="tab-btn" id="tabUpload" onclick="switchTab('upload')">📁 Upload Photo</button>
+      </div>
+
+      <!-- Live Webcam Mode -->
+      <div id="webcamView">
+        <div class="camera-container">
+          <video id="webcamVideo" autoplay playsinline muted></video>
+          <div class="face-overlay-guide" id="faceGuide"></div>
+        </div>
+        <div class="cam-controls">
+          <button class="btn btn-primary" id="btnSnap" onclick="takeSnapshot()" style="flex: 2;">
+            📸 Capture Photo
+          </button>
+          <button class="btn btn-secondary" id="btnRetake" onclick="restartCamera()" style="flex: 1; display: none;">
+            🔄 Retake
+          </button>
+        </div>
+      </div>
+
+      <!-- File Upload Mode -->
+      <div id="uploadView" style="display: none;">
+        <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+          <div class="drop-zone-icon">📥</div>
+          <h3>Click to browse or drag & drop photo</h3>
+          <p style="color: var(--text-muted); font-size: 0.8rem; margin-top: 6px;">Supports JPG, PNG, WEBP (Clear frontal face)</p>
+          <input type="file" id="fileInput" accept="image/*" style="display: none;" onchange="handleFileSelect(event)">
+        </div>
+      </div>
+
+      <!-- Active Photo Preview -->
+      <div class="preview-box" id="previewBox" style="display: none;">
+        <img class="preview-thumb" id="previewImg" src="" alt="Face Preview">
+        <div class="preview-details">
+          <strong>Face Photo Ready</strong>
+          <span style="color: var(--text-muted);" id="previewResolution">Valid 512-D candidate</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Student Profile Form -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>👤 Student / Personnel Details</h2>
+      </div>
+
+      <form id="enrollForm" onsubmit="submitEnrollment(event)">
+        <div class="form-group">
+          <label for="studentId">Student / Staff ID</label>
+          <div class="input-wrapper">
+            <input type="text" id="studentId" placeholder="e.g. STU_24001" required>
+            <button type="button" class="btn-aux" onclick="generateStudentId()">Auto ID</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="studentName">Full Name</label>
+          <input type="text" id="studentName" placeholder="e.g. Sahil Sharma" required>
+        </div>
+
+        <div class="form-group">
+          <label for="department">Department / Branch</label>
+          <select id="department" required>
+            <option value="Computer Science">Computer Science & Engineering</option>
+            <option value="Information Tech">Information Technology</option>
+            <option value="Electronics & Comm">Electronics & Communication</option>
+            <option value="Mechanical Eng">Mechanical Engineering</option>
+            <option value="Faculty & Staff">Faculty / Campus Staff</option>
+            <option value="Campus Security">Security Personnel</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="year">Academic Year / Role</label>
+          <select id="year" required>
+            <option value="1">1st Year (Freshman)</option>
+            <option value="2">2nd Year (Sophomore)</option>
+            <option value="3">3rd Year (Junior)</option>
+            <option value="4">4th Year (Senior)</option>
+            <option value="0">Staff / Faculty (Permanent)</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full" id="btnSubmit">
+          ⚡ Enroll Face & Generate Vector Profile
+        </button>
+      </form>
+    </section>
+
+    <!-- Bottom Section: Multi-Tab Surveillance & Identity Center -->
+    <section class="directory-section">
+      <!-- Section Tab Switcher & Live Controls -->
+      <div class="audit-tabs">
+        <button class="audit-tab-btn active" id="tabIdentities" onclick="switchAuditTab('identities')">
+          🎓 Registered Identities
+          <span class="tab-badge" id="badgeIdentitiesCount">0</span>
+        </button>
+        <button class="audit-tab-btn" id="tabEvents" onclick="switchAuditTab('events')">
+          🚨 Security Events & Snapshots
+          <span class="tab-badge" id="badgeEventsCount">0</span>
+        </button>
+        <button class="audit-tab-btn" id="tabAccess" onclick="switchAuditTab('access')">
+          🔑 Face Access Logs
+          <span class="tab-badge" id="badgeAccessCount">0</span>
+        </button>
+
+        <div class="audit-controls">
+          <label class="live-toggle" title="Poll updates every 5 seconds">
+            <input type="checkbox" id="chkAutoSync" onchange="toggleAutoSync(this.checked)" checked>
+            <span>⚡ Live Sync (5s)</span>
+          </label>
+          <button class="btn btn-secondary" onclick="manualRefresh()" style="padding: 6px 12px; font-size: 0.8rem;">
+            🔄 Refresh
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Identities Directory -->
+      <div id="viewIdentities">
+        <div class="directory-header">
+          <div>
+            <h3>Active Vector Index Profiles</h3>
+            <p style="color: var(--text-muted); font-size: 0.82rem; margin-top: 2px;">Enrolled identities matched in real time by ArcFace</p>
+          </div>
+          <input type="text" class="search-input" id="searchBar" placeholder="🔍 Filter by name or ID..." oninput="filterStudents()">
+        </div>
+        <div class="students-grid" id="studentsList">
+          <div style="color: var(--text-muted); padding: 20px;">Loading directory...</div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Security Activity Events & Base64 Snapshots -->
+      <div id="viewEvents" style="display: none;">
+        <div class="directory-header">
+          <div>
+            <h3>Real-Time Security Incident Feed</h3>
+            <p style="color: var(--text-muted); font-size: 0.82rem; margin-top: 2px;">Automated behavioral anomalies (Running, Loitering, Fighting, Weapons) stored with snapshot evidence</p>
+          </div>
+        </div>
+        <div class="events-grid" id="eventsList">
+          <div style="color: var(--text-muted); padding: 20px;">Loading security activity logs...</div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Facial Access Logs -->
+      <div id="viewAccess" style="display: none;">
+        <div class="directory-header">
+          <div>
+            <h3>Identity Access Verification Audit</h3>
+            <p style="color: var(--text-muted); font-size: 0.82rem; margin-top: 2px;">Historical facial recognitions with confidence scores and face snapshot crops</p>
+          </div>
+        </div>
+        <div class="access-table-wrap">
+          <table class="access-table">
+            <thead>
+              <tr>
+                <th>Face Snapshot</th>
+                <th>Full Name</th>
+                <th>Student ID</th>
+                <th>Match Confidence</th>
+                <th>Camera Source</th>
+                <th>Time & Date</th>
+              </tr>
+            </thead>
+            <tbody id="accessLogsList">
+              <tr><td colspan="6" style="color: var(--text-muted); text-align: center; padding: 20px;">Loading access history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal / Lightbox for Full Event Snapshot Inspection -->
+  <div class="modal-overlay" id="snapshotModal" onclick="if(event.target === this) closeSnapshotModal()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">Incident Snapshot</h3>
+        <button class="btn btn-secondary" onclick="closeSnapshotModal()" style="padding: 4px 10px; font-size: 0.8rem;">✕ Close</button>
+      </div>
+      <div class="modal-body">
+        <img class="modal-img" id="modalImg" src="" alt="Snapshot Large Preview">
+        <div class="modal-details" id="modalDetails"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Snapshot Canvas -->
+  <canvas id="snapshotCanvas" style="display: none;"></canvas>
+
+  <!-- Toast -->
+  <div class="toast" id="toastBox">
+    <span id="toastIcon">✅</span>
+    <span id="toastMsg">Operation successful</span>
+  </div>
+
+  <script>
+    let activeStream = null;
+    let capturedBase64 = null;
+    let allStudents = [];
+    let currentAuditTab = 'identities';
+    let autoSyncTimer = null;
+    let allEvents = [];
+    let allAccessLogs = [];
+
+    // Initialize Camera and Background Live Sync on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      startCamera();
+      generateStudentId();
+      fetchDirectory();
+      fetchEvents();
+      fetchAccessLogs();
+      setupDragDrop();
+      toggleAutoSync(true);
+    });
+
+    async function startCamera() {
+      try {
+        const video = document.getElementById('webcamVideo');
+        activeStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        video.srcObject = activeStream;
+      } catch (err) {
+        console.warn("Client webcam unavailable or permission denied:", err);
+        showToast("Webcam access denied. You can still upload photos!", "error");
+        switchTab('upload');
+      }
+    }
+
+    function switchTab(mode) {
+      document.getElementById('tabWebcam').classList.toggle('active', mode === 'webcam');
+      document.getElementById('tabUpload').classList.toggle('active', mode === 'upload');
+      document.getElementById('webcamView').style.display = (mode === 'webcam') ? 'block' : 'none';
+      document.getElementById('uploadView').style.display = (mode === 'upload') ? 'block' : 'none';
+    }
+
+    function takeSnapshot() {
+      const video = document.getElementById('webcamVideo');
+      const canvas = document.getElementById('snapshotCanvas');
+      if (!video.videoWidth) {
+        showToast("Camera stream not ready yet", "error");
+        return;
+      }
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      // Mirror flip back to true image
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      capturedBase64 = canvas.toDataURL('image/jpeg', 0.95);
+      showPreview(capturedBase64, `${canvas.width}x${canvas.height} Snapshot`);
+      document.getElementById('btnRetake').style.display = 'inline-flex';
+      showToast("Photo captured successfully!", "success");
+    }
+
+    function restartCamera() {
+      capturedBase64 = null;
+      document.getElementById('previewBox').style.display = 'none';
+      document.getElementById('btnRetake').style.display = 'none';
+    }
+
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      processFile(file);
+    }
+
+    function setupDragDrop() {
+      const zone = document.getElementById('dropZone');
+      ['dragenter', 'dragover'].forEach(n => zone.addEventListener(n, e => { e.preventDefault(); zone.classList.add('dragover'); }));
+      ['dragleave', 'drop'].forEach(n => zone.addEventListener(n, e => { e.preventDefault(); zone.classList.remove('dragover'); }));
+      zone.addEventListener('drop', e => {
+        if (e.dataTransfer.files.length) processFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    function processFile(file) {
+      if (!file.type.startsWith('image/')) {
+        showToast("Please select a valid image file", "error");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        capturedBase64 = e.target.result;
+        showPreview(capturedBase64, file.name);
+        showToast("Photo loaded!", "success");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function showPreview(src, label) {
+      const box = document.getElementById('previewBox');
+      const img = document.getElementById('previewImg');
+      const res = document.getElementById('previewResolution');
+      img.src = src;
+      res.textContent = label;
+      box.style.display = 'flex';
+    }
+
+    function generateStudentId() {
+      const rand = Math.floor(10000 + Math.random() * 90000);
+      document.getElementById('studentId').value = `STU_${rand}`;
+    }
+
+    async function submitEnrollment(e) {
+      e.preventDefault();
+      if (!capturedBase64) {
+        showToast("Please capture or upload a face photo first!", "error");
+        return;
+      }
+
+      const btn = document.getElementById('btnSubmit');
+      btn.disabled = true;
+      btn.textContent = "⏳ Generating 512-D Vector & Enrolling...";
+
+      const payload = {
+        student_id: document.getElementById('studentId').value.trim(),
+        name: document.getElementById('studentName').value.trim(),
+        department: document.getElementById('department').value,
+        year: parseInt(document.getElementById('year').value),
+        image_base64: capturedBase64
+      };
+
+      try {
+        const res = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          showToast(data.message || `Enrolled ${payload.name} successfully!`, "success");
+          document.getElementById('studentName').value = "";
+          generateStudentId();
+          restartCamera();
+          fetchDirectory();
+        } else {
+          showToast(data.error || "Enrollment failed. Face not detected.", "error");
+        }
+      } catch (err) {
+        showToast("Server communication error", "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "⚡ Enroll Face & Generate Vector Profile";
+      }
+    }
+
+    async function fetchDirectory() {
+      try {
+        const res = await fetch('/api/students');
+        const data = await res.json();
+        allStudents = data.students || [];
+        document.getElementById('totalEnrolledCount').textContent = allStudents.length;
+        renderDirectory(allStudents);
+      } catch (err) {
+        console.error("Directory fetch failed:", err);
+      }
+    }
+
+    function renderDirectory(students) {
+      const container = document.getElementById('studentsList');
+      if (!students.length) {
+        container.innerHTML = `<div style="color: var(--text-muted); padding: 20px;">No registered identities found. Enroll someone above!</div>`;
+        return;
+      }
+
+      container.innerHTML = students.map(s => `
+        <div class="student-card">
+          <div class="student-avatar">${s.name.charAt(0).toUpperCase()}</div>
+          <div class="student-info">
+            <div class="student-name">${s.name}</div>
+            <div class="student-meta"><strong>${s.student_id}</strong> • ${s.department || 'Campus'}</div>
+            <div class="student-meta" style="color: var(--accent);">Year ${s.year || 1}</div>
+          </div>
+          <button class="btn-delete" title="Delete" onclick="deleteStudent('${s.student_id}', '${s.name}')">🗑️</button>
+        </div>
+      `).join('');
+    }
+
+    function filterStudents() {
+      const q = document.getElementById('searchBar').value.toLowerCase();
+      const filtered = allStudents.filter(s => 
+        s.name.toLowerCase().includes(q) || s.student_id.toLowerCase().includes(q)
+      );
+      renderDirectory(filtered);
+    }
+
+    async function deleteStudent(id, name) {
+      if (!confirm(`Are you sure you want to remove ${name} (${id}) from the database?`)) return;
+      try {
+        const res = await fetch(`/api/delete/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Removed ${name}`, "success");
+          fetchDirectory();
+        } else {
+          showToast(data.error || "Delete failed", "error");
+        }
+      } catch (err) {
+        showToast("Error deleting student", "error");
+      }
+    }
+
+    function showToast(msg, type = "success") {
+      const t = document.getElementById('toastBox');
+      const txt = document.getElementById('toastMsg');
+      const icon = document.getElementById('toastIcon');
+      txt.textContent = msg;
+      icon.textContent = (type === "success") ? "✅" : "⚠️";
+      t.className = `toast ${type} show`;
+      setTimeout(() => t.classList.remove('show'), 3500);
+    }
+
+    /* -------------------------------------------------------------
+       Audit Tabs, Event Logs, Access Logs & Snapshots
+    ------------------------------------------------------------- */
+    function switchAuditTab(tab) {
+      currentAuditTab = tab;
+      document.getElementById('tabIdentities').classList.toggle('active', tab === 'identities');
+      document.getElementById('tabEvents').classList.toggle('active', tab === 'events');
+      document.getElementById('tabAccess').classList.toggle('active', tab === 'access');
+
+      document.getElementById('viewIdentities').style.display = (tab === 'identities') ? 'block' : 'none';
+      document.getElementById('viewEvents').style.display = (tab === 'events') ? 'block' : 'none';
+      document.getElementById('viewAccess').style.display = (tab === 'access') ? 'block' : 'none';
+
+      manualRefresh();
+    }
+
+    function toggleAutoSync(enabled) {
+      if (autoSyncTimer) {
+        clearInterval(autoSyncTimer);
+        autoSyncTimer = null;
+      }
+      if (enabled) {
+        autoSyncTimer = setInterval(pollCurrentTab, 5000);
+      }
+    }
+
+    function pollCurrentTab() {
+      if (currentAuditTab === 'events') {
+        fetchEvents(false);
+      } else if (currentAuditTab === 'access') {
+        fetchAccessLogs(false);
+      } else {
+        fetchDirectory(false);
+      }
+    }
+
+    function manualRefresh() {
+      if (currentAuditTab === 'events') {
+        fetchEvents(true);
+      } else if (currentAuditTab === 'access') {
+        fetchAccessLogs(true);
+      } else {
+        fetchDirectory(true);
+      }
+    }
+
+    async function fetchEvents(notify = false) {
+      try {
+        const res = await fetch('/api/events?limit=50');
+        const data = await res.json();
+        allEvents = data.events || [];
+        document.getElementById('badgeEventsCount').textContent = allEvents.length;
+        renderEvents(allEvents);
+        if (notify) showToast("Security events refreshed", "success");
+      } catch (err) {
+        console.error("Failed to fetch events:", err);
+      }
+    }
+
+    function renderEvents(events) {
+      const container = document.getElementById('eventsList');
+      if (!events || !events.length) {
+        container.innerHTML = `<div style="color: var(--text-muted); padding: 20px;">No security anomalies recorded yet. System is monitoring actively.</div>`;
+        return;
+      }
+
+      container.innerHTML = events.map(ev => {
+        const evType = (ev.event_type || 'ANOMALY').toUpperCase();
+        let badgeClass = 'warning';
+        if (evType.includes('FIGHT') || evType.includes('WEAPON')) {
+          badgeClass = 'danger';
+        } else if (evType.includes('LOITER')) {
+          badgeClass = 'info';
+        }
+
+        const confPct = Math.round((ev.confidence || 0) * 100);
+        const hasSnapshot = Boolean(ev.snapshot);
+        const snapshotSrc = ev.snapshot || 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="150" viewBox="0 0 300 150"><rect width="100%" height="100%" fill="%231a202c"/><text x="50%" y="50%" fill="%23718096" dominant-baseline="middle" text-anchor="middle">No Snapshot Available</text></svg>';
+
+        const timeStr = ev.datetime_str || (ev.timestamp ? new Date(ev.timestamp * 1000).toLocaleTimeString() : 'Just now');
+        const trackId = ev.track_id || 'N/A';
+
+        const metaItems = [];
+        if (ev.details) {
+          for (const [k, v] of Object.entries(ev.details)) {
+            metaItems.push(`<span>${k}: <strong>${v}</strong></span>`);
+          }
+        }
+
+        return `
+          <div class="event-card">
+            <div class="event-snapshot-wrap" onclick="openSnapshotModal('${hasSnapshot ? ev.snapshot : ''}', '${ev.event_type}', 'Track: ${trackId} | Conf: ${confPct}% | Time: ${timeStr}')">
+              <img class="event-snapshot-img" src="${snapshotSrc}" alt="Event Snapshot" loading="lazy">
+              ${hasSnapshot ? '<span class="event-snapshot-hint">🔍 Expand Snapshot</span>' : ''}
+            </div>
+            <div class="event-content">
+              <div class="event-top-row">
+                <span class="event-badge ${badgeClass}">${ev.event_type || 'Anomaly'}</span>
+                <span class="event-time">${timeStr}</span>
+              </div>
+              <div class="event-meta-row">
+                <span>🎯 Conf: <strong>${confPct}%</strong></span>
+                <span>👤 Track ID: <strong>#${trackId}</strong></span>
+              </div>
+              ${metaItems.length ? `<div style="font-size: 0.75rem; color: var(--text-muted); display: flex; gap: 8px; flex-wrap: wrap;">${metaItems.join(' • ')}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function fetchAccessLogs(notify = false) {
+      try {
+        const res = await fetch('/api/access_logs?limit=50');
+        const data = await res.json();
+        allAccessLogs = data.logs || [];
+        document.getElementById('badgeAccessCount').textContent = allAccessLogs.length;
+        renderAccessLogs(allAccessLogs);
+        if (notify) showToast("Access logs refreshed", "success");
+      } catch (err) {
+        console.error("Failed to fetch access logs:", err);
+      }
+    }
+
+    function renderAccessLogs(logs) {
+      const container = document.getElementById('accessLogsList');
+      if (!logs || !logs.length) {
+        container.innerHTML = `<tr><td colspan="6" style="color: var(--text-muted); text-align: center; padding: 20px;">No recognized face access records found yet.</td></tr>`;
+        return;
+      }
+
+      container.innerHTML = logs.map(l => {
+        const snap = l.snapshot || '';
+        const timeStr = l.datetime_str || (l.timestamp ? new Date(l.timestamp * 1000).toLocaleString() : 'N/A');
+        const conf = l.confidence_pct || 0;
+        return `
+          <tr>
+            <td>
+              ${snap 
+                ? `<img class="access-face-thumb" src="${snap}" alt="Face Snapshot" onclick="openSnapshotModal('${snap}', 'Access: ${l.name}', 'ID: ${l.student_id} | Conf: ${conf}% | ${timeStr}')">` 
+                : `<div class="access-face-thumb" style="display: flex; align-items: center; justify-content: center; background: #1f2937;">👤</div>`}
+            </td>
+            <td><strong>${l.name || 'Unknown'}</strong></td>
+            <td><code>${l.student_id || 'N/A'}</code></td>
+            <td>
+              <span style="color: var(--primary); font-weight: 600;">${conf}%</span>
+            </td>
+            <td><span style="color: var(--text-muted);">${l.camera_source || 'Live Camera'}</span></td>
+            <td><span style="color: var(--text-muted); font-size: 0.8rem;">${timeStr}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openSnapshotModal(src, title, details) {
+      if (!src) return;
+      document.getElementById('modalTitle').textContent = `Evidence Snapshot - ${title}`;
+      document.getElementById('modalImg').src = src;
+      document.getElementById('modalDetails').innerHTML = `
+        <span>${details}</span>
+        <a href="${src}" download="snapshot_${Date.now()}.jpg" class="btn btn-secondary" style="padding: 4px 10px; font-size: 0.75rem; text-decoration: none;">💾 Save Image</a>
+      `;
+      document.getElementById('snapshotModal').classList.add('active');
+    }
+
+    function closeSnapshotModal() {
+      document.getElementById('snapshotModal').classList.remove('active');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeSnapshotModal();
+    });
+  </script>
+</body>
+</html>

@@ -6,11 +6,12 @@ import time
 import threading
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from typing import Set, Any
+from typing import Set, Any, Dict
 import numpy as np
 
-from config import model_config
+from config import model_config, storage_config
 from core.state import AIState
+from database.db_manager import DatabaseManager
 from detectors.yolo_tracker import YoloTracker
 from detectors.weapon_detector import WeaponDetector
 from detectors.face_detector import FaceDetector
@@ -45,12 +46,21 @@ class SurveillanceEngine:
         )
         self.track_manager = TrackManager()
         self.activity_pipeline = ActivityPipeline()
+        self.db_manager = DatabaseManager(
+            uri=storage_config.mongo_uri,
+            db_name=storage_config.mongo_db_name
+        )
 
         self._worker_thread: threading.Thread = None
         self._last_processed_id: int = -1
         self._previous_tracks: dict = {}
         self._last_ai_time: float = time.time()
         self._frame_count: int = 0
+        # Smart entry & incident lifecycle tracking
+        self._person_last_seen: Dict[str, float] = {}
+        self._active_person_sessions: Set[str] = set()
+        self._logged_entry_tracks: Set[Any] = set()
+        self._active_event_episodes: Dict[str, Dict[str, Any]] = {}
 
     def start(self):
         """Spawns background AI processing thread."""
@@ -61,6 +71,8 @@ class SurveillanceEngine:
     def stop(self):
         """Terminates engine threads and shuts down threadpool."""
         self.state.is_running = False
+        if self._worker_thread and self._worker_thread.is_alive():
+            self._worker_thread.join(timeout=1.0)
         self.executor.shutdown(wait=False)
 
     def _ai_worker_loop(self):
@@ -165,15 +177,110 @@ class SurveillanceEngine:
             if weapon_res and len(weapon_res) > 0 and weapon_res[0].boxes is not None:
                 for box in weapon_res[0].boxes:
                     conf = float(box.conf[0])
-                    if conf > model_config.weapon_confidence:
+                    if conf >= model_config.weapon_confidence:
                         cls_id = int(box.cls[0])
                         class_name = weapon_res[0].names[cls_id]
+                        w_box = tuple(map(int, box.xyxy[0].tolist()))
+
+                        # Associate with closest person holding or near weapon
+                        wx1, wy1, wx2, wy2 = w_box
+                        wcx, wcy = (wx1 + wx2) / 2.0, (wy1 + wy2) / 2.0
+                        assigned_tid = "N/A"
+                        min_dist = float("inf")
+                        for pid, (px1, py1, px2, py2) in new_tracks.items():
+                            exp_pad = int((px2 - px1) * 0.45)
+                            if (px1 - exp_pad) <= wcx <= (px2 + exp_pad) and (py1 - exp_pad) <= wcy <= (py2 + exp_pad):
+                                pcx, pcy = (px1 + px2) / 2.0, (py1 + py2) / 2.0
+                                dist = (wcx - pcx) ** 2 + (wcy - pcy) ** 2
+                                if dist < min_dist:
+                                    min_dist = dist
+                                    assigned_tid = pid
+
                         active_events.append({
                             "event_type": f"Weapon ({class_name.upper()})",
-                            "track_id": "N/A",
+                            "track_id": assigned_tid,
                             "confidence": conf,
+                            "bbox": w_box,
                             "timestamp": current_time
                         })
+
+            # Log security anomaly events ONCE per incident episode (no redundant spam)
+            if self.db_manager.online:
+                current_active_keys = set()
+                if active_events:
+                    for ev in active_events:
+                        ev_type = ev.get("event_type", "ANOMALY")
+                        ev_tid = ev.get("track_id", "N/A")
+                        ev_key = f"{ev_type}_{ev_tid}"
+                        current_active_keys.add(ev_key)
+
+                        ev_bbox = ev.get("bbox")
+                        if ev_bbox is None:
+                            try:
+                                if isinstance(ev_tid, int) and ev_tid in new_tracks:
+                                    ev_bbox = new_tracks[ev_tid]
+                                elif "involved_tracks" in ev.get("metadata", {}):
+                                    inv = ev["metadata"]["involved_tracks"]
+                                    boxes = [new_tracks[t] for t in inv if t in new_tracks]
+                                    if boxes:
+                                        ev_bbox = (
+                                            min(b[0] for b in boxes),
+                                            min(b[1] for b in boxes),
+                                            max(b[2] for b in boxes),
+                                            max(b[3] for b in boxes)
+                                        )
+                            except Exception:
+                                pass
+
+                        episode = self._active_event_episodes.get(ev_key)
+                        if episode is None:
+                            # 1. Brand new activity incident: log ONCE with snapshot evidence
+                            self._active_event_episodes[ev_key] = {
+                                "active": True,
+                                "first_seen": current_time,
+                                "last_seen": current_time
+                            }
+                            self.db_manager.log_event(
+                                event_type=ev_type,
+                                track_id=ev_tid,
+                                confidence=ev.get("confidence", 0.0),
+                                details=ev.get("metadata", {}),
+                                frame=frame,
+                                bbox=ev_bbox
+                            )
+                            logger.info(f"🚨 Recorded security event: {ev_type} (Track #{ev_tid})")
+                        else:
+                            # 2. Incident is ongoing: update heartbeat without redundant DB snapshots
+                            episode["last_seen"] = current_time
+                            if not episode.get("active", False):
+                                # Re-occurred after ending: check minimum 45s cooldown
+                                if current_time - episode.get("ended_time", 0.0) >= 45.0:
+                                    episode["active"] = True
+                                    episode["first_seen"] = current_time
+                                    self.db_manager.log_event(
+                                        event_type=ev_type,
+                                        track_id=ev_tid,
+                                        confidence=ev.get("confidence", 0.0),
+                                        details=ev.get("metadata", {}),
+                                        frame=frame,
+                                        bbox=ev_bbox
+                                    )
+                                    logger.info(f"🚨 Recorded new security event: {ev_type} (Track #{ev_tid})")
+
+                # Deactivate finished incident episodes and clean stale memory
+                for key, episode in list(self._active_event_episodes.items()):
+                    if key not in current_active_keys:
+                        if episode.get("active", False):
+                            if current_time - episode.get("last_seen", 0.0) >= 3.0:
+                                episode["active"] = False
+                                episode["ended_time"] = current_time
+                        elif current_time - episode.get("ended_time", 0.0) > 180.0:
+                            del self._active_event_episodes[key]
+
+            # Prune departed person sessions (person left frame for > 60s)
+            for p_name in list(self._active_person_sessions):
+                if current_time - self._person_last_seen.get(p_name, 0.0) > 60.0:
+                    self._active_person_sessions.discard(p_name)
 
             # Publish updated AI inference state
             self.state.update_ai_results(
@@ -195,15 +302,47 @@ class SurveillanceEngine:
             except Exception:
                 return tid, "Unknown", 0
 
-        future = self.executor.submit(task)
-
         def callback(fut):
             try:
                 t_id, name, conf = fut.result()
-                self.track_manager.cache_identity(t_id, name, conf, name != "Unknown")
+                is_recognized = (name != "Unknown")
+                self.track_manager.cache_identity(t_id, name, conf, is_recognized)
+
+                # Log ONCE when user comes into frame for this presence session
+                if is_recognized and self.db_manager.online:
+                    now = time.time()
+                    last_seen = self._person_last_seen.get(name, 0.0)
+                    is_in_active_session = (name in self._active_person_sessions) or (now - last_seen < 60.0)
+
+                    if not is_in_active_session:
+                        # User arrived into frame: take and record snapshot ONCE
+                        self._active_person_sessions.add(name)
+                        self._person_last_seen[name] = now
+                        self._logged_entry_tracks.add(t_id)
+
+                        stu_id = next(
+                            (m.get("student_id") for m in getattr(self.face_detector.faiss_store, "metadata", []) if m.get("name") == name),
+                            str(t_id)
+                        )
+                        self.db_manager.log_access(
+                            student_id=stu_id,
+                            name=name,
+                            confidence_pct=conf,
+                            frame=frame_img,
+                            bbox=bbox
+                        )
+                        logger.info(f"👤 Logged user arrival: {name} ({stu_id})")
+                    else:
+                        # Already logged for this session: update timestamp without duplicating snapshot
+                        self._active_person_sessions.add(name)
+                        self._person_last_seen[name] = now
             except Exception:
                 pass
             finally:
                 self.pending_recognitions.discard(tid)
 
-        future.add_done_callback(callback)
+        try:
+            future = self.executor.submit(task)
+            future.add_done_callback(callback)
+        except RuntimeError:
+            self.pending_recognitions.discard(tid)

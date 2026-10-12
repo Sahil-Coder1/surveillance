@@ -143,8 +143,8 @@ class ModelConfig:
     # Weapon Detection
     weapon_model_path: str = str(MODELS_DIR / "yolo11n_openvino_model")
     weapon_img_size: int = 320
-    weapon_confidence: float = 0.40
-    weapon_check_interval: int = 3  # Run every N-th AI frame
+    weapon_confidence: float = 0.20
+    weapon_check_interval: int = 2  # Run every 2nd AI frame for high responsiveness
 
 
 @dataclass(frozen=True)
@@ -169,10 +169,6 @@ class ActivityConfig:
     fight_proximity_ratio: float = 1.2
     fight_activity_threshold: float = 0.5
     fight_min_duration_sec: float = 0.8
-
-    fall_aspect_ratio_threshold: float = 0.85
-    fall_vertical_span_threshold: float = 0.4
-    fall_min_duration_sec: float = 0.5
 
 
 @dataclass(frozen=True)

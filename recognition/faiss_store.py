@@ -16,7 +16,14 @@ class FaissStore:
     """
     Manages vector index search and metadata persistence for registered identities.
     """
-    def __init__(self, index_path: str, metadata_path: str, embedding_dim: int = 512):
+    def __init__(
+        self,
+        index_path: str,
+        metadata_path: str,
+        embedding_dim: int = 512,
+        mongo_uri: Optional[str] = None,
+        mongo_db_name: Optional[str] = None
+    ):
         self.index_path = index_path
         self.metadata_path = metadata_path
         self.embedding_dim = embedding_dim
@@ -24,6 +31,57 @@ class FaissStore:
         os.makedirs(os.path.dirname(os.path.abspath(index_path)), exist_ok=True)
         self.index = self._load_or_create_index()
         self.metadata = self._load_metadata()
+
+        if mongo_uri and mongo_db_name:
+            self.sync_from_mongodb(mongo_uri, mongo_db_name)
+
+    def sync_from_mongodb(self, mongo_uri: str, db_name: str):
+        """Regenerates and synchronizes metadata.json on startup directly from MongoDB."""
+        try:
+            import pymongo
+            client = pymongo.MongoClient(mongo_uri, serverSelectionTimeoutMS=1500)
+            client.server_info()
+            db = client[db_name]
+            mongo_students = list(db["students"].find({}))
+            if not mongo_students:
+                return
+
+            # Case 1: If metadata is empty but index already has vectors matching student count
+            if not self.metadata and self.index.ntotal == len(mongo_students):
+                self.metadata = [
+                    {
+                        "student_id": s.get("student_id"),
+                        "name": s.get("name"),
+                        "department": s.get("department", "Campus"),
+                        "year": s.get("year", 1)
+                    }
+                    for s in mongo_students
+                ]
+                self.save()
+                logger.info(f"Regenerated metadata.json from MongoDB with {len(self.metadata)} student records.")
+                return
+
+            # Case 2: Update existing metadata records with latest profile data from MongoDB
+            mongo_by_id = {s.get("student_id"): s for s in mongo_students if s.get("student_id")}
+            mongo_by_name = {s.get("name", "").lower(): s for s in mongo_students if s.get("name")}
+
+            updated = False
+            for entry in self.metadata:
+                sid = entry.get("student_id")
+                name = entry.get("name", "").lower()
+                doc = mongo_by_id.get(sid) or mongo_by_name.get(name)
+                if doc:
+                    entry["student_id"] = doc.get("student_id", entry.get("student_id"))
+                    entry["name"] = doc.get("name", entry.get("name"))
+                    entry["department"] = doc.get("department", entry.get("department", "Campus"))
+                    entry["year"] = doc.get("year", entry.get("year", 1))
+                    updated = True
+
+            if updated:
+                self.save()
+                logger.info("Refreshed metadata.json on startup from MongoDB.")
+        except Exception as e:
+            logger.debug(f"MongoDB metadata sync skipped: {e}")
 
     def _load_or_create_index(self) -> faiss.Index:
         if os.path.exists(self.index_path):

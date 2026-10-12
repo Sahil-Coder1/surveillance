@@ -5,3 +5,5 @@ __pycache__/
 kernel.errors.txt
 .venv/
 data/recordings/
+known_faces/
+*.DS_Store

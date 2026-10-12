@@ -1,6 +1,5 @@
 # Core Computer Vision & AI Frameworks
 opencv-python>=4.8.0
-opencv-contrib-python>=4.8.0
 ultralytics>=8.1.0
 openvino>=2024.0.0
 
@@ -10,13 +9,14 @@ faiss-cpu>=1.7.4
 onnx>=1.15.0
 onnxruntime>=1.16.0
 
+# Database & Web Interface
+pymongo>=4.6.0
+flask>=3.0.0
+
 # Deep Learning Backend & Utilities
 torch>=2.0.0
 torchvision>=0.15.0
 numpy>=1.24.0
-pillow>=10.0.0
 scipy>=1.11.0
-scikit-image>=0.21.0
 PyYAML>=6.0
 requests>=2.31.0
-flask>=3.0.0

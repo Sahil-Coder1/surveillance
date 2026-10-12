@@ -84,7 +84,7 @@ class HUDVisualizer:
             cv2.putText(frame, tag, (x1 + 3, y2 + th + 2), font, scale, color, 1, cv2.LINE_AA)
 
     def draw_alerts(self, frame: np.ndarray, events: List[Dict[str, Any]]):
-        """Renders glowing alert banners for active anomalies."""
+        """Renders glowing alert banners and localized bounding box highlights for active anomalies."""
         if not events:
             return
 
@@ -94,6 +94,21 @@ class HUDVisualizer:
             event_type = event.get("event_type", "Event")
             tid = event.get("track_id", "N/A")
             alert_text = f"ALERT: {event_type.upper()}" + (f" (TARGET #{tid})" if tid != "N/A" else "")
+
+            # If the event has a localized bounding box (e.g. Weapon), highlight it directly on the frame
+            bbox = event.get("bbox")
+            if bbox is not None:
+                bx1, by1, bx2, by2 = bbox
+                h, w = frame.shape[:2]
+                bx1, by1 = max(0, bx1), max(0, by1)
+                bx2, by2 = min(w, bx2), min(h, by2)
+                # Red tactical bounding box around detected weapon
+                self.draw_corner_rect(frame, (bx1, by1, bx2, by2), (0, 0, 255), thickness=3, corner_len=18)
+                w_conf = int(round(event.get("confidence", 0.0) * 100))
+                w_label = f"⚠️ {event_type.upper()} ({w_conf}%)"
+                (ltw, lth), _ = cv2.getTextSize(w_label, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
+                cv2.rectangle(frame, (bx1, max(0, by1 - lth - 8)), (bx1 + ltw + 8, by1), (0, 0, 220), -1)
+                cv2.putText(frame, w_label, (bx1 + 4, max(14, by1 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2, cv2.LINE_AA)
 
             if alert_text in shown_alerts:
                 continue

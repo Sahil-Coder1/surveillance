@@ -5,11 +5,10 @@ Face Detection and Recognition Pipeline (OpenCV YuNet + ArcFace + FAISS).
 import os
 import glob
 import logging
-from typing import Optional, Tuple, List, Dict, Any
+from typing import Optional, Tuple
 import cv2
 import numpy as np
 
-from detectors.base import BaseDetector
 from recognition.embedding import EmbeddingGenerator
 from recognition.faiss_store import FaissStore
 from config import model_config, storage_config
@@ -17,10 +16,9 @@ from config import model_config, storage_config
 logger = logging.getLogger("Surveillance.Detectors.FaceDetector")
 
 
-class FaceDetector(BaseDetector):
-    """
-    High-speed face detector using OpenCV YuNet ONNX model coupled with ArcFace vector search.
-    """
+class FaceDetector:
+    """High-speed face detector using OpenCV YuNet ONNX model coupled with ArcFace vector search."""
+
     def __init__(
         self,
         model_path: str = model_config.yunet_model_path,
@@ -31,7 +29,6 @@ class FaceDetector(BaseDetector):
         self.imgsz = imgsz
         self.conf = conf
 
-        # Initialize OpenCV YuNet Face Detector
         self.detector = cv2.FaceDetectorYN.create(
             model=model_path,
             config="",
@@ -45,13 +42,15 @@ class FaceDetector(BaseDetector):
         self.faiss_store = faiss_store or FaissStore(
             index_path=storage_config.faiss_index_path,
             metadata_path=storage_config.faiss_metadata_path,
-            embedding_dim=storage_config.embedding_dim
+            embedding_dim=storage_config.embedding_dim,
+            mongo_uri=storage_config.mongo_uri,
+            mongo_db_name=storage_config.mongo_db_name
         )
 
         self._bootstrap_known_faces()
 
     def _bootstrap_known_faces(self):
-        """Bootstraps FAISS database from known_faces directory if index is empty."""
+        """Bootstraps FAISS database from known_faces directory and MongoDB if index is empty."""
         if self.faiss_store.total_faces > 0:
             logger.info(f"Loaded existing FAISS index with {self.faiss_store.total_faces} registered identities.")
             return
@@ -64,7 +63,19 @@ class FaceDetector(BaseDetector):
             logger.info("No reference photos found in 'known_faces' directory.")
             return
 
-        logger.info("Bootstrapping FAISS database from 'known_faces' reference photos...")
+        logger.info("Bootstrapping FAISS database from 'known_faces' and MongoDB records...")
+        mongo_lookup = {}
+        try:
+            import pymongo
+            client = pymongo.MongoClient(storage_config.mongo_uri, serverSelectionTimeoutMS=1500)
+            client.server_info()
+            db = client[storage_config.mongo_db_name]
+            for s in db["students"].find({}):
+                if s.get("name"):
+                    mongo_lookup[s["name"].lower()] = s
+        except Exception:
+            pass
+
         count = 0
         for img_path in image_paths:
             filename = os.path.basename(img_path)
@@ -81,13 +92,17 @@ class FaceDetector(BaseDetector):
 
             embedding = self.embedding_generator.generate(img)
             if embedding is not None:
-                student_id = f"STU_{abs(hash(name)) % 100000:05d}"
+                doc = mongo_lookup.get(name.lower())
+                student_id = doc.get("student_id") if doc else f"STU_{abs(hash(name)) % 100000:05d}"
+                department = doc.get("department", "Campus") if doc else "Campus"
+                year = doc.get("year", 1) if doc else 1
+
                 self.faiss_store.add_embedding(
                     embedding,
                     student_id=student_id,
                     name=name,
-                    department="Campus",
-                    year=1
+                    department=department,
+                    year=year
                 )
                 count += 1
                 logger.info(f"Registered identity: {name} ({filename})")
@@ -112,10 +127,7 @@ class FaceDetector(BaseDetector):
         bbox: Tuple[int, int, int, int],
         threshold: float = model_config.face_recognition_threshold
     ) -> Tuple[str, int]:
-        """
-        Extracts face crop with padding, computes ArcFace embedding, and matches against FAISS.
-        Returns: (name, confidence_percentage)
-        """
+        """Extracts face crop with padding, computes ArcFace embedding, and matches against FAISS."""
         x1, y1, x2, y2 = bbox
         h, w = frame.shape[:2]
         box_w, box_h = x2 - x1, y2 - y1
@@ -135,7 +147,6 @@ class FaceDetector(BaseDetector):
                 match = self.faiss_store.search(embedding, threshold=threshold)
                 if match is not None:
                     sim = match["similarity"]
-                    # Calibrate ArcFace cosine similarity (threshold ~72%, 0.50 ~84%, 0.65+ ~95-99%)
                     norm_score = (sim - threshold) / max(0.01, (0.75 - threshold))
                     calibrated_pct = int(min(99, max(70, round(70.0 + norm_score * 28.0))))
                     return match["name"], calibrated_pct
